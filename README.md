@@ -1,6 +1,6 @@
-# dsh-openai-responses-search
+# OpenAI Responses Native Web Search
 
-By Xujiayao
+dsh-openai-responses-search | By Xujiayao
 
 [English](/README_EN.md)
 
