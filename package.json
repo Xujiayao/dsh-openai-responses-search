@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "为 DeepSeek Harness 添加 OpenAI Responses 原生联网搜索。",
   "author": "Xujiayao",
+  "license": "MIT",
   "type": "module",
   "engines": { "dsh": ">=0.2.2-rc.5 <0.3.0-0" },
   "exports": {
