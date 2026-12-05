@@ -1,6 +1,6 @@
 # OpenAI Responses 原生联网搜索
 
-dsh-openai-responses-search | By Xujiayao
+`dsh-openai-responses-search` | By Xujiayao
 
 [中文](/README.md)
 
