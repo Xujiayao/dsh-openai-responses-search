@@ -1,9 +1,13 @@
 {
   "name": "dsh-openai-responses-search",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "为 DeepSeek Harness 添加 OpenAI Responses 原生联网搜索。",
   "author": "Xujiayao",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Xujiayao/dsh-openai-responses-search.git"
+  },
   "type": "module",
   "engines": { "dsh": ">=0.2.2-rc.5 <0.3.0-0" },
   "exports": {
