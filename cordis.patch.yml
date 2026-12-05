@@ -1,0 +1,3 @@
+- insert:
+    - id: openai-responses-search
+      name: dsh-openai-responses-search
