@@ -2,7 +2,9 @@
 
 By Xujiayao
 
-[简体中文](/README.md)
+[中文](/README.md)
+
+---
 
 Adds native OpenAI Responses web search to DeepSeek Harness (DSH).
 
