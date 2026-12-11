@@ -1,7 +1,7 @@
 export const providerId = 'openai-responses-native-search'
 
 // 将原生搜索模式注册到 DSH 的提供方菜单，本地搜索仍可走自动选择。
-export function registerSearchMode(web, webPrototype) {
+export function registerSearchMode(web, webPrototype, { skipLocal = () => false, blocked = () => false } = {}) {
   const select = webPrototype.selectSearchProvider
   if (typeof select !== 'function' || !(web.searchProviders instanceof Map)
     || typeof web.config?.searchProvider?.get !== 'function') {
@@ -23,6 +23,7 @@ export function registerSearchMode(web, webPrototype) {
     },
     available: selected,
     async ready(llmProvider) {
+      if (skipLocal(llmProvider)) return false
       let provider
       try {
         provider = selectAutomatic(llmProvider)
@@ -33,6 +34,7 @@ export function registerSearchMode(web, webPrototype) {
       return await provider.ready?.(llmProvider) ?? true
     },
     search(request, signal) {
+      if (blocked()) throw new Error('Web search is off for this message')
       return selectAutomatic(request.llmProvider).search(request, signal)
     },
   })

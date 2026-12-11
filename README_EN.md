@@ -14,8 +14,18 @@ In DSH, open **Plugins → Add plugin**, enter `dsh-openai-responses-search`, an
 
 ### Compatibility
 
-The plugin declares support for DSH versions `>=0.2.2-rc.5 <0.3.0-0`. Native web search requires a model configured to use the OpenAI Responses API and `web_search` support from both the provider and the model.
+The plugin declares support for DSH versions `>=0.2.2-rc.5 <0.3.0-0`. Native web search requires a model configured to use the OpenAI Responses API and `web_search` support from both the endpoint and the model.
 
 ## Usage
 
-In **Plugins → Web search and fetch → Search provider**, select **OpenAI Responses 原生联网搜索** (OpenAI Responses native web search) and save. The plugin adds the native `web_search` tool to OpenAI Responses requests. The model can call the tool as needed, and the provider performs the search. The provider sets search fees and call limits. Other protocols follow DSH’s automatic provider selection.
+1. In **Plugins → Web search and fetch → Search provider**, select **OpenAI Responses 原生联网搜索** and save.
+2. With an OpenAI Responses model selected, find **Web search** beside the permission mode selector in the composer. It starts on. The model can call the provider-hosted search tool when it needs it. The provider sets pricing and call limits.
+3. Turn it off to disable both native search and the DSH `web_search` tool for the message you send. `web_fetch` remains available for reading a known URL.
+
+Each main conversation remembers the choice until you change it or restart DSH. Queued messages keep the choice made when they were sent. Steering applies its choice to model requests after the agent takes up the message. Subagents running inside DSH inherit the parent agent’s active choice at startup.
+
+Other API protocols use DSH’s automatic provider selection when the message does not carry a choice to turn search off.
+
+## Search activity in chat
+
+When the provider returns a native web search event, the chat’s work details show the search in progress or the action it performed. Expand a row to see returned queries and source links. Search activity follows DSH’s process folding and stays in the conversation history. Labels follow the interface language, and queries and page titles keep their original wording. Search rows require structured events from the endpoint.
