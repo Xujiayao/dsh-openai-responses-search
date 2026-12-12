@@ -1,6 +1,6 @@
 {
   "name": "dsh-openai-responses-search",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "为 DeepSeek Harness 添加 OpenAI Responses 原生联网搜索。",
   "author": "Xujiayao",
   "license": "MIT",
@@ -9,8 +9,12 @@
     "url": "git+https://github.com/Xujiayao/dsh-openai-responses-search.git"
   },
   "type": "module",
-  "engines": { "dsh": ">=0.2.2-rc.5 <0.3.0-0" },
-  "scripts": { "test": "node --test" },
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.3.0-0"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -18,13 +22,30 @@
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
-  "files": ["index.js", "responses.js", "activity.js", "citations.js", "web.js", "state.js", "client.js", "cordis.patch.yml", "locale", "icon.svg", "README.md", "README_EN.md"],
+  "files": [
+    "index.js",
+    "responses.js",
+    "activity.js",
+    "citations.js",
+    "web.js",
+    "state.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale",
+    "icon.svg",
+    "README.md",
+    "README_EN.md"
+  ],
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml" },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
       "platform": "web",
       "immediately": true,
-      "inject": ["@deepseek-ai/dsh-client-ui-conversation"]
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
     }
   }
 }
