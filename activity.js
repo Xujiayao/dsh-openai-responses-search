@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
+import { createCitationFormatter } from './citations.js'
 
 const streams = new AsyncLocalStorage()
 const marker = 'openaiResponsesSearchActivity'
@@ -34,9 +35,10 @@ function readableStatus(status) {
   return 'running'
 }
 
-export function observeSearches(publish) {
+export function observeSearches(publish, afterSeq) {
   const activity = randomUUID()
   const calls = new Map()
+  const positions = new Map()
   const order = new Map()
   const identities = new Map()
   const citations = new Map()
@@ -66,8 +68,9 @@ export function observeSearches(publish) {
     for (const entry of Array.isArray(action?.sources) ? action.sources.slice(0, limit) : []) addSource(sources, entry)
     if (sources.size) next.sources = [...sources.values()]
     if (JSON.stringify(previous) !== JSON.stringify(next)) {
+      if (!previous) positions.set(key, calls.size)
       calls.set(key, next)
-      publish({ activity, call: next })
+      publish({ activity, position: positions.get(key), ...(afterSeq === undefined ? {} : { afterSeq }), call: next })
     }
   }
 
@@ -104,21 +107,15 @@ export function observeSearches(publish) {
       for (const [id, call] of calls) {
         if (call.status === 'running') update(id, undefined, 'incomplete')
       }
-      // Citations can supply titles for known URLs or add URLs that a relay
-      // did not return in action.sources. Keep the real search rows as anchors.
-      let latest = [...calls.values()].at(-1)
-      if (!latest || !citations.size) return
-      const remaining = new Map(citations)
+      // A citation can name a known source, but it does not identify a search call.
+      if (!citations.size) return
       for (const call of calls.values()) {
-        const matched = (call.sources ?? []).map(source => {
-          const citation = citations.get(source.url)
-          remaining.delete(source.url)
-          return citation?.title ? citation : source
+        const matched = (call.sources ?? []).flatMap(source => {
+          const title = citations.get(source.url)?.title
+          return title ? [{ ...source, title }] : []
         })
         if (matched.length) update(call.id, undefined, call.status, { sources: matched })
       }
-      latest = calls.get(latest.id)
-      if (remaining.size) update(latest.id, undefined, latest.status, { sources: [...remaining.values()] })
     },
   }
 }
@@ -144,7 +141,7 @@ export function installSearchAssemblyHook(prototype) {
   }
 }
 
-export async function* streamSearchActivity(next) {
+export async function* streamSearchActivity(next, afterSeq) {
   let notify
   let result
   let failure
@@ -157,8 +154,12 @@ export async function* streamSearchActivity(next) {
     queue.push({ type: 'block-start', blockType: 'text', index: 0, [marker]: activity })
     notify?.()
   }
-  const observe = observeSearches(emit)
-  const owner = { observe }
+  const searches = observeSearches(emit, afterSeq)
+  const citations = createCitationFormatter()
+  const owner = { observe: { event(event) {
+    searches.event(event)
+    citations.observe(event)
+  } } }
   const iterator = streams.run(owner, () => next()[Symbol.asyncIterator]())
   function advance() {
     result = undefined
@@ -187,10 +188,10 @@ export async function* streamSearchActivity(next) {
       }
       const chunk = result.value
       if (chunk.type === 'finish') {
-        observe.settle()
+        searches.settle()
         while (queue.length) yield queue.shift()
       }
-      yield chunk
+      yield* citations.push(chunk)
       advance()
     }
   } finally {

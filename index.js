@@ -64,9 +64,10 @@ export function apply(ctx) {
     state.enabledFor(id === undefined ? initiator() : ctx.agents.get(id))))
   ctx.effect(() => installSearchAssemblyHook(BlockAssembler.prototype))
   ctx.on('llm/stream', (options, next) => {
-    if (options.sessionId === undefined || options.purpose !== undefined || !mode.selected()
-      || !state.enabledFor(ctx.agents.get(options.sessionId)) || !isResponses(options)) return next()
-    return streamSearchActivity(next)
+    if (options.sessionId === undefined || options.purpose !== undefined || !mode.selected()) return next()
+    const agent = ctx.agents.get(options.sessionId)
+    if (!state.enabledFor(agent) || !isResponses(options)) return next()
+    return streamSearchActivity(next, agent ? agent.session.seq - 1 : undefined)
   })
   ctx.on('agent/inbox/inserted', state.inserted)
   ctx.on('agent/inbox/claimed', state.claimed)
