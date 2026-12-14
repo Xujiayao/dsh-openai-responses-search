@@ -36,11 +36,11 @@ export function withNativeSearch(payload) {
   return { ...payload, tools: [...tools, declared ?? { type: 'web_search' }] }
 }
 
-// DSH rc.5 的适配器通过模型快照调用 pi-ai。在此接入 SDK 的请求体回调。
+// DSH 的适配器通过模型快照调用 pi-ai。在此接入 SDK 的请求体回调。
 export function installPayloadHook(adapterPrototype, selected, enabledForSession = () => true) {
   const original = Object.getOwnPropertyDescriptor(adapterPrototype, 'current')
   if (typeof original?.value !== 'function' || !original.configurable) {
-    throw new Error('Expected the DSH 0.2.2-rc.5 pi-ai adapter snapshot method')
+    throw new Error('Expected a configurable DSH pi-ai adapter snapshot method')
   }
   const snapshots = new WeakMap()
   let active = true

@@ -1,6 +1,6 @@
 {
   "name": "dsh-openai-responses-search",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "为 DeepSeek Harness 添加 OpenAI Responses 原生联网搜索。",
   "author": "Xujiayao",
   "license": "MIT",
@@ -10,7 +10,7 @@
   },
   "type": "module",
   "engines": {
-    "dsh": ">=0.2.2-rc.5 <0.3.0-0"
+    "dsh": ">=0.3.0-rc.1 <0.4.0-0"
   },
   "scripts": {
     "test": "node --test"

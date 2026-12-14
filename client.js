@@ -503,7 +503,7 @@ window.__ModuleLoader__.load({
       return `openai-responses-search:${generation}:${enabled ? 'on' : 'off'}:${id}`
     }
 
-    // DSH 0.2.2-rc.5 allocates the opaque RPC ID and echo together. Retain the
+    // DSH allocates the opaque RPC ID and echo together. Retain the
     // exact same ID across the pending echo, submission, receipt and log.
     function bindSubmission(session, decisionOf) {
       const begin = session.beginSubmission

@@ -1,11 +1,11 @@
 export const providerId = 'openai-responses-native-search'
 
 // 将原生搜索模式注册到 DSH 的提供方菜单，本地搜索仍可走自动选择。
-export function registerSearchMode(web, webPrototype, { skipLocal = () => false, blocked = () => false } = {}) {
+export function registerSearchMode(web, webPrototype, { blocked = () => false } = {}) {
   const select = webPrototype.selectSearchProvider
   if (typeof select !== 'function' || !(web.searchProviders instanceof Map)
     || typeof web.config?.searchProvider?.get !== 'function') {
-    throw new Error('Expected the DSH 0.2.2-rc.5 web provider registry')
+    throw new Error('Expected the DSH web provider registry and selector')
   }
   const selected = () => (web.config.searchProvider.get() ?? web.searchProviderEnv) === providerId
   function selectAutomatic(llmProvider) {
@@ -23,7 +23,6 @@ export function registerSearchMode(web, webPrototype, { skipLocal = () => false,
     },
     available: selected,
     async ready(llmProvider) {
-      if (skipLocal(llmProvider)) return false
       let provider
       try {
         provider = selectAutomatic(llmProvider)
@@ -39,4 +38,57 @@ export function registerSearchMode(web, webPrototype, { skipLocal = () => false,
     },
   })
   return { selected, dispose }
+}
+
+// ready() describes provider readiness, which DSH caches separately from message policy.
+export function installLocalSearchPolicy(ctx, state, selected, isResponses) {
+  const restrictions = new Map()
+  let active = true
+
+  function release(agent) {
+    const dispose = restrictions.get(agent)
+    restrictions.delete(agent)
+    return dispose?.()
+  }
+
+  function refresh(agent) {
+    if (!active || agent === undefined) return
+    const hidden = selected() && (!state.enabledFor(agent) || isResponses(agent.model.current()))
+    if (hidden) {
+      if (!restrictions.has(agent)) {
+        restrictions.set(agent, agent.ctx.tools.restrict({ deny: ['web_search'] }))
+      }
+    } else {
+      void release(agent)
+    }
+  }
+
+  function refreshAll() {
+    for (const agent of ctx.agents.list()) refresh(agent)
+  }
+
+  // The agent scope owns the restriction; unloading this plugin must also lift it.
+  ctx.effect(() => async () => {
+    active = false
+    await Promise.all([...restrictions.keys()].map(release))
+  })
+  ctx.on('agent/created', ({ agent }) => refresh(agent))
+  ctx.on('agent/disposed', ({ agent }) => { void release(agent) })
+  ctx.on('agent/inbox/inserted', state.inserted)
+  ctx.on('agent/inbox/claimed', event => {
+    state.claimed(event)
+    // The loop captures the tool step immediately after claiming the inbox.
+    refresh(event.agent)
+  })
+  ctx.on('subagent/start', info => {
+    if (!info.local) return
+    state.childStarted(info, ctx.agents)
+    refresh(ctx.agents.get(info.id))
+  })
+  ctx.on('session/event', (session, event) => {
+    if (event.type === 'model/selection' || event.type === 'agent-preset/selected') refresh(ctx.agents.get(session.id))
+  })
+  ctx.on('llm/adapters-updated', refreshAll)
+  ctx.on('settings/document-updated', refreshAll)
+  refreshAll()
 }

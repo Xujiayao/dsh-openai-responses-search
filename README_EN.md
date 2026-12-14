@@ -14,7 +14,7 @@ In DSH, open **Plugins → Add plugin**, enter `dsh-openai-responses-search`, an
 
 ### Compatibility
 
-The plugin declares support for DSH versions `>=0.2.2-rc.5 <0.3.0-0`. Native web search requires a model configured to use the OpenAI Responses API and `web_search` support from both the endpoint and the model.
+Plugin 1.2.1 supports DSH versions `>=0.3.0-rc.1 <0.4.0-0` and no longer supports DSH 0.2.x. Native web search requires a model configured to use the OpenAI Responses API and `web_search` support from both the endpoint and the model.
 
 ## Usage
 

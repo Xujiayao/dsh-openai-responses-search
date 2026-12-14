@@ -5,7 +5,7 @@ import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { installPayloadHook } from './responses.js'
 import { createSearchState } from './state.js'
-import { registerSearchMode } from './web.js'
+import { installLocalSearchPolicy, registerSearchMode } from './web.js'
 
 function userMessage(generation, enabled, kind = 'user') {
   const status = enabled ? 'on' : 'off'
@@ -113,8 +113,8 @@ test('the Responses request emits one native declaration when on and no searches
   assert.equal((await client.streamSimple(responses, context, options)).context, context)
 })
 
-test('DSH search readiness suppresses the tool, with automatic selection for other calls', async () => {
-  const fallback = { ready: async () => true, search: request => request.query }
+test('provider readiness follows the automatic fallback, not the active message choice', async () => {
+  const fallback = { ready: async route => route !== 'unready', search: request => request.query }
   class Web {
     searchProviders = new Map([['automatic', fallback]])
     config = { searchProvider: { get: () => 'openai-responses-native-search' } }
@@ -126,18 +126,110 @@ test('DSH search readiness suppresses the tool, with automatic selection for oth
   }
   let off = false
   const web = new Web()
-  const mode = registerSearchMode(web, Web.prototype, {
-    skipLocal: route => off || route === 'responses', blocked: () => off,
-  })
+  const mode = registerSearchMode(web, Web.prototype, { blocked: () => off })
   const provider = web.searchProviders.get('openai-responses-native-search')
-  assert.equal(await provider.ready('responses'), false)
-  assert.equal(await provider.ready('other'), true)
+  assert.equal(await provider.ready('unready'), false)
+  assert.equal(await provider.ready('ready'), true)
   assert.equal(provider.search({ query: 'example' }), 'example')
   off = true
-  assert.equal(await provider.ready('other'), false)
+  assert.equal(await provider.ready('ready'), true)
   assert.throws(() => provider.search({ query: 'example' }), /search is off/i)
   mode.dispose()
   assert.equal(web.searchProviders.has(provider.id), false)
+})
+
+function toolPolicyFixture() {
+  const state = createSearchState()
+  const agents = new Map()
+  const handlers = new Map()
+  let cleanup
+  let selected = true
+  const responses = new Set(['responses'])
+  const ctx = {
+    agents: { get: id => agents.get(id), list: () => [...agents.values()] },
+    effect: setup => { cleanup = setup() },
+    on: (event, cb) => handlers.set(event, cb),
+  }
+  const emit = (event, ...args) => handlers.get(event)?.(...args)
+  function createAgent(id, model = 'fallback') {
+    const blocked = new Set()
+    const agent = {
+      id, selection: { provider: 'shared-route', model },
+      model: { current: () => agent.selection },
+      ctx: { tools: { restrict({ deny }) {
+        assert.deepEqual(deny, ['web_search'])
+        assert.equal(blocked.size, 0, 'at most one plugin restriction per agent')
+        for (const name of deny) blocked.add(name)
+        return () => { for (const name of deny) blocked.delete(name) }
+      } } },
+      tools: () => ['web_search', 'web_fetch'].filter(name => !blocked.has(name)),
+    }
+    agents.set(id, agent)
+    emit('agent/created', { agent })
+    return agent
+  }
+  return {
+    state, agents, responses, createAgent, emit,
+    select(value) { selected = value; emit('settings/document-updated') },
+    install() { installLocalSearchPolicy(ctx, state, () => selected, selection => responses.has(selection?.model)) },
+    unload: () => cleanup(),
+  }
+}
+
+test('local tool visibility updates on claim, not enqueue, and on the same route when the model changes', async () => {
+  const fixture = toolPolicyFixture()
+  const agent = fixture.createAgent('main')
+  fixture.install()
+  const message = enabled => ({ agent, message: userMessage(fixture.state.generation, enabled) })
+  const off = message(false)
+  fixture.emit('agent/inbox/inserted', off)
+  assert.deepEqual(agent.tools(), ['web_search', 'web_fetch'])
+  fixture.emit('agent/inbox/claimed', off)
+  assert.deepEqual(agent.tools(), ['web_fetch'])
+  fixture.emit('agent/inbox/claimed', message(true))
+  assert.deepEqual(agent.tools(), ['web_search', 'web_fetch'])
+
+  agent.selection.model = 'responses'
+  fixture.emit('session/event', { id: agent.id }, { type: 'model/selection' })
+  assert.deepEqual(agent.tools(), ['web_fetch'])
+  fixture.responses.delete('responses')
+  fixture.emit('llm/adapters-updated')
+  assert.deepEqual(agent.tools(), ['web_search', 'web_fetch'])
+  fixture.emit('agent/inbox/claimed', off)
+  fixture.select(false)
+  assert.deepEqual(agent.tools(), ['web_search', 'web_fetch'])
+  fixture.select(true)
+  assert.deepEqual(agent.tools(), ['web_fetch'])
+  await fixture.unload()
+  assert.deepEqual(agent.tools(), ['web_search', 'web_fetch'])
+})
+
+test('local subagent tool restrictions stay independent of later parent choices', async () => {
+  const fixture = toolPolicyFixture()
+  const parent = fixture.createAgent('parent', 'responses')
+  fixture.install()
+  assert.deepEqual(parent.tools(), ['web_fetch'])
+  const claim = (agent, enabled) => fixture.emit('agent/inbox/claimed', {
+    agent, message: userMessage(fixture.state.generation, enabled),
+  })
+  const spawn = id => {
+    const child = fixture.createAgent(id)
+    fixture.emit('subagent/start', { id, local: true, parentSessionId: parent.id })
+    return child
+  }
+  const enabled = spawn('enabled')
+  claim(parent, false)
+  assert.deepEqual(enabled.tools(), ['web_search', 'web_fetch'])
+  const disabled = spawn('disabled')
+  claim(parent, true)
+  claim(disabled, true)
+  assert.deepEqual(disabled.tools(), ['web_fetch'])
+
+  fixture.agents.delete(disabled.id)
+  fixture.emit('agent/disposed', { agent: disabled })
+  assert.deepEqual(disabled.tools(), ['web_search', 'web_fetch'])
+  await fixture.unload()
+  assert.deepEqual(parent.tools(), ['web_search', 'web_fetch'])
 })
 
 test('the browser sends the same choice and ID it assigned to the optimistic echo', async () => {

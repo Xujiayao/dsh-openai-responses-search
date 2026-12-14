@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { installSearchAssemblyHook, streamSearchActivity } from './activity.js'
 import { installPayloadHook, responsesProtocol } from './responses.js'
 import { createSearchState } from './state.js'
-import { registerSearchMode } from './web.js'
+import { installLocalSearchPolicy, registerSearchMode } from './web.js'
 
 // 从 DSH 安装目录导入宿主正在使用的模块，确保扩展挂在同一个适配器上。
 const desktop = process.resourcesPath && join(process.resourcesPath, 'app.asar', 'dsh')
@@ -21,7 +21,7 @@ const [{ PiAiAdapter }, { WebRuntime }, { Remote, TypertRemoteService }, { Block
 ])
 
 export const name = 'openai-responses-search'
-export const inject = ['agents', 'llm', 'web']
+export const inject = ['agents', 'llm', 'web', 'tools']
 
 export function registerStatus(ctx, status) {
   const initializers = []
@@ -52,11 +52,6 @@ export function apply(ctx) {
       && adapter.current().models.getModel(provider, model)?.api === responsesProtocol
   }
   const mode = registerSearchMode(ctx.web, WebRuntime.prototype, {
-    skipLocal(llmProvider) {
-      const agent = initiator()
-      const selection = agent?.model.current()
-      return !state.enabledFor(agent) || (selection?.provider === llmProvider && isResponses(selection))
-    },
     blocked: () => !state.enabledFor(initiator()),
   })
   ctx.effect(() => mode.dispose)
@@ -69,9 +64,7 @@ export function apply(ctx) {
     if (!state.enabledFor(agent) || !isResponses(options)) return next()
     return streamSearchActivity(next, agent ? agent.session.seq - 1 : undefined)
   })
-  ctx.on('agent/inbox/inserted', state.inserted)
-  ctx.on('agent/inbox/claimed', state.claimed)
-  ctx.on('subagent/start', (info) => state.childStarted(info, ctx.agents))
+  installLocalSearchPolicy(ctx, state, mode.selected, isResponses)
 
   registerStatus(ctx, request => {
     const { sessionId, provider, model } = request ?? {}
