@@ -1,15 +1,15 @@
 # 更新日志 Changelog
 
-## v1.2.1 - 2026/12/14
+## v1.2.2 - 2026/12/27
 
 ## 新特性 New Features
 
 N/A
 
-### 更改 Changes
+## 更改 Changes
 
-- 适配 DSH 0.3.0 的工具注册机制。DSH 版本要求改为 `>=0.3.0-rc.1 <0.4.0-0`，不再支持 0.2.x。
-  Adapt to DSH 0.3.0's tool registry. Require DSH `>=0.3.0-rc.1 <0.4.0-0`; drop support for 0.2.x.
+- DSH 版本要求更新为 `>=0.3.0-rc.1 <0.5.0-0`。
+  Update the DSH version requirement to `>=0.3.0-rc.1 <0.5.0-0`.
 
 ## 移除 Removed
 
@@ -21,4 +21,4 @@ N/A
 
 ## 详细信息 Detailed Information
 
-https://github.com/Xujiayao/dsh-openai-responses-search/compare/v1.2.0...v1.2.1
+https://github.com/Xujiayao/dsh-openai-responses-search/compare/v1.2.1...v1.2.2
